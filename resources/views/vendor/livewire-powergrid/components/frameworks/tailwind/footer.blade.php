@@ -42,8 +42,9 @@
         @endif
 
         <div>
-            @if (method_exists($this->records, 'links'))
-                {!! $this->records->links(data_get($setUp, 'footer.pagination') ?: data_get($theme, 'root') . '.pagination', [
+            @php($paginator = isset($this) && method_exists($this, 'records') ? ($this->records ?? null) : ($data ?? null))
+            @if (is_object($paginator) && method_exists($paginator, 'links'))
+                {!! $paginator->links(data_get($setUp, 'footer.pagination') ?: data_get($theme, 'root') . '.pagination', [
                     'recordCount' => data_get($setUp, 'footer.recordCount'),
                     'perPage' => data_get($setUp, 'footer.perPage'),
                     'perPageValues' => data_get($setUp, 'footer.perPageValues'),

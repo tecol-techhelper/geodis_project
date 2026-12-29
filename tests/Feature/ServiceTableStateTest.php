@@ -19,6 +19,18 @@ class ServiceTableStateTest extends TestCase
         $this->actingAs($user);
     }
 
+    public function test_footer_uses_the_supplied_paginator_when_records_is_unavailable(): void
+    {
+        $paginator = Mockery::mock(\Illuminate\Pagination\LengthAwarePaginator::class);
+        $paginator->shouldReceive('links')->once()->andReturn('pagination-links');
+
+        $this->view('vendor.livewire-powergrid.components.frameworks.tailwind.footer', [
+            'data' => $paginator,
+            'setUp' => [],
+            'theme' => [],
+        ])->assertSee('pagination-links');
+    }
+
     public function test_returning_to_table_restores_search_page_order_and_page_size(): void
     {
         $this->signIn(1);
