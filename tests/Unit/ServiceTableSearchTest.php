@@ -3,14 +3,12 @@
 namespace Tests\Unit;
 
 use App\Livewire\Services\ServiceTable;
-use App\Models\Service;
+use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PowerComponents\LivewirePowerGrid\DataSource\Builder;
-use PowerComponents\LivewirePowerGrid\DataSource\Processors\ModelProcessor;
-use ReflectionMethod;
 use Tests\TestCase;
 
 class ServiceTableSearchTest extends TestCase
@@ -82,14 +80,37 @@ class ServiceTableSearchTest extends TestCase
     public function test_search_matches_any_order_without_duplicate_services(string $search, array $expected): void
     {
         $component = new ServiceTable;
-        $component->columns = $component->columns();
         $component->search = $search;
-        $query = Service::query();
-        Builder::make($query, $component)->filterContains();
-        (new ReflectionMethod(ModelProcessor::class, 'applyColumnRawQueries'))
-            ->invoke(new ModelProcessor($component), $query);
+        $query = $component->datasource()->select('services.id');
 
         $this->assertSame($expected, $query->orderBy('id')->pluck('id')->all());
+    }
+
+    public function test_search_respects_other_filters_and_does_not_use_powergrid_raw_queries(): void
+    {
+        $component = new ServiceTable;
+        foreach ($component->columns() as $column) {
+            $this->assertEmpty($column->rawQueries);
+            $this->assertFalse($column->searchable);
+        }
+
+        foreach (['N3594432', 'FN226786P125'] as $search) {
+            $component->search = $search;
+            $this->assertFalse($component->datasource()->select('services.id')->whereKey(2)->exists());
+        }
+    }
+
+    public function test_order_search_in_trash_only_matches_deleted_services(): void
+    {
+        $admin = Mockery::mock(User::class)->makePartial();
+        $admin->shouldReceive('hasRole')->with('admin')->andReturn(true);
+        $this->actingAs($admin);
+
+        $component = new ServiceTable;
+        $component->showTrash = true;
+        $component->search = 'ORDER';
+
+        $this->assertSame([3], $component->datasource()->select('services.id')->pluck('id')->all());
     }
 
     public static function searches(): array
