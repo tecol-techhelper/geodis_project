@@ -107,6 +107,10 @@ final class ServiceTable extends PowerGridComponent
             ? Service::onlyTrashed()
             : Service::query();
 
+        if (filled($this->search)) {
+            $this->applyServiceSearch($query, trim($this->search));
+        }
+
         return $query
             ->select([
                 'services.id',
@@ -343,15 +347,13 @@ final class ServiceTable extends PowerGridComponent
             ));
     }
 
-    public function columns(): array
+    private function applyServiceSearch(Builder $query, string $search): void
     {
-        return [
-            Column::action('Acciones'),
-
-            Column::make('Consecutivo', 'consecutive')
-                ->sortable()
-                ->searchable()
-                ->searchableRaw("EXISTS (
+        // Keep both matches inside the same group so neither bypasses the table filters.
+        $pattern = "%{$search}%";
+        $query->where(function (Builder $matches) use ($pattern) {
+            $matches->whereLike('services.consecutive', $pattern)
+                ->orWhereRaw("EXISTS (
                     SELECT 1
                     FROM purchase_orders po
                     INNER JOIN order_references orx ON orx.purchase_order_id = po.id
@@ -369,7 +371,16 @@ final class ServiceTable extends PowerGridComponent
                               AND INSTR(orx.order_reference_value, '/') > 0 THEN
                               SUBSTR(orx.order_reference_value, INSTR(orx.order_reference_value, '/') + 1)
                       END)) LIKE LOWER(?)
-                )"),
+                )", [$pattern]);
+        });
+    }
+
+    public function columns(): array
+    {
+        return [
+            Column::action('Acciones'),
+
+            Column::make('Consecutivo', 'consecutive')->sortable(),
 
             Column::make('Tipo de Servicio', 'service_type', 'acd_type_value')
                 ->sortable(),
